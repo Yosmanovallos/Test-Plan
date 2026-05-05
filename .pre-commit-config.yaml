@@ -1,0 +1,92 @@
+# .pre-commit-config.yaml
+#
+# Installation (run once after cloning):
+#   pip install pre-commit
+#   pre-commit install
+#
+# Run all hooks manually on every file:
+#   pre-commit run --all-files
+#
+# Update hook revisions to the latest upstream tags:
+#   pre-commit autoupdate
+#
+# Notes:
+#   - The `mypy` and `eslint` hooks use `language: system` and therefore
+#     require their tools to be available on your PATH:
+#       • mypy  → Poetry must be installed and `cd backend && poetry install` must have been run.
+#       • eslint → Node.js must be installed and `cd frontend && npm ci` must have been run.
+#     On Windows, run pre-commit inside Git Bash or WSL (same requirement as the Makefile).
+
+repos:
+
+  # ── General file hygiene ────────────────────────────────────────────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^docs/screenshots/
+      - id: end-of-file-fixer
+        exclude: ^docs/screenshots/
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-json
+        exclude: ^frontend/.*tsconfig.*json$   # tsconfig uses comments (JSON5)
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  # ── Python: ruff — linting and import sorting ───────────────────────────────
+  # Revision must match ruff version in backend/pyproject.toml
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.1.14
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^backend/
+
+  # ── Python: black — code formatting ────────────────────────────────────────
+  # Revision must match black version in backend/pyproject.toml
+  - repo: https://github.com/psf/black
+    rev: 24.1.1
+    hooks:
+      - id: black
+        language_version: python3.11
+        files: ^backend/
+
+  # ── Python: mypy — static type-checking ────────────────────────────────────
+  # Runs inside the project's Poetry virtualenv (language: system).
+  # Requires: cd backend && poetry install
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        language: system
+        entry: bash -c 'cd backend && poetry run mypy app/ --no-error-summary'
+        files: ^backend/app/
+        pass_filenames: false
+        # mypy is slow; skip if no Python files changed
+        types: [python]
+
+  # ── JS/TS: prettier — code formatting ──────────────────────────────────────
+  - repo: https://github.com/pre-commit/mirrors-prettier
+    rev: v3.2.5
+    hooks:
+      - id: prettier
+        files: ^frontend/
+        types_or: [javascript, jsx, ts, tsx, css, json]
+        exclude: ^frontend/(node_modules|\.next)/
+        additional_dependencies:
+          - prettier@3.2.5
+
+  # ── JS/TS: eslint — linting ─────────────────────────────────────────────────
+  # Runs via npx inside the frontend/ directory (language: system).
+  # Requires: cd frontend && npm ci
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint
+        language: system
+        entry: bash -c 'cd frontend && npx eslint --fix'
+        files: ^frontend/.*\.[jt]sx?$
+        exclude: ^frontend/(node_modules|\.next)/
+        pass_filenames: false
+        types_or: [javascript, jsx, ts, tsx]

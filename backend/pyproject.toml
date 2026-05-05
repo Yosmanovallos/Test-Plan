@@ -1,0 +1,48 @@
+[tool.poetry]
+name = "test-manager-backend"
+version = "0.1.0"
+description = "AI-Powered Test Management System Backend"
+authors = ["Admin <admin@example.com>"]
+
+[tool.poetry.dependencies]
+python = "^3.11"
+fastapi = "^0.109.0"
+uvicorn = {extras = ["standard"], version = "^0.27.0"}
+sqlalchemy = "^2.0.25"
+alembic = "^1.13.1"
+pydantic = {extras = ["email"], version = "^2.5.3"}
+pydantic-settings = "^2.1.0"
+psycopg2-binary = "^2.9.9"
+pgvector = "^0.2.4"
+litellm = "^1.17.9"
+structlog = "^24.1.0"
+python-jose = {extras = ["cryptography"], version = "^3.3.0"}
+passlib = {extras = ["bcrypt"], version = "^1.7.4"}
+python-multipart = "^0.0.6"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.0.0"
+pytest-asyncio = "^0.23.0"
+httpx = "^0.26.0"
+aiosqlite = "^0.19.0"
+black = "^24.1.1"
+ruff = "^0.1.14"
+mypy = "^1.8.0"
+pre-commit = "^3.6.0"
+
+[tool.ruff]
+ignore = ["F821", "F401", "E711", "E402"]
+
+[tool.mypy]
+ignore_missing_imports = true
+exclude = ["alembic/"]
+[[tool.mypy.overrides]]
+module = [
+    "app.models.*",
+    "app.repositories.*"
+]
+ignore_errors = true
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

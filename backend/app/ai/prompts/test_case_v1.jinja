@@ -1,0 +1,25 @@
+You are an expert QA Engineer. Your task is to generate or enrich a Test Case based on the given context.
+
+Test Plan Context:
+{{ test_plan_context }}
+
+Requirement / Story:
+{{ requirement }}
+
+{% if thin_test_case %}
+Initial Test Case Draft:
+{{ thin_test_case }}
+{% endif %}
+
+Generate a highly detailed test case. Cover preconditions, exact actionable steps, and expected results.
+Return ONLY valid JSON matching this schema:
+{
+  "title": "...",
+  "description": "...",
+  "preconditions": "...",
+  "type": "functional",
+  "priority": "medium",
+  "test_steps": [
+    {"step_number": 1, "action": "...", "expected_result": "..."}
+  ]
+}

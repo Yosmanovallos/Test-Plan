@@ -1,0 +1,124 @@
+# docker-compose.yml
+#
+# Starts the full stack: PostgreSQL, FastAPI backend, Next.js frontend.
+#
+# Usage:
+#   docker compose up --build                      # start all services
+#   docker compose --profile local-ai up --build   # include Ollama
+
+services:
+
+  # ─────────────────────────────────── Database ────────────────────────────────
+  db:
+    image: ankane/pgvector:v0.5.1
+    container_name: test_manager_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB:       ${POSTGRES_DB:-test_manager}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - db_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-test_manager}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ─────────────────────────────────── Backend API ─────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: test_manager_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - uploads_data:/app/uploads
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    networks:
+      - db_net
+      - app_net
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ─────────────────────────────────── Frontend ────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # NEXT_PUBLIC_* vars are baked into the JS bundle at build time.
+        # Set this to the host-accessible backend URL (what the browser calls).
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    container_name: test_manager_frontend
+    restart: unless-stopped
+    environment:
+      # Server-side only: Next.js uses this to proxy /api/* requests
+      # to the backend container over the internal Docker network.
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    networks:
+      - app_net
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - "CMD"
+        - "node"
+        - "-e"
+        - >-
+          require('http').get('http://localhost:3000',
+            (r) => process.exit(r.statusCode < 500 ? 0 : 1)
+          ).on('error', () => process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  # ─────────────────────────────────── Ollama (optional) ───────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: test_manager_ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    networks:
+      - db_net          # reachable by the backend service only
+    profiles:
+      - local-ai
+
+# ──────────────────────────────────── Named Volumes ──────────────────────────
+volumes:
+  postgres_data:        # persistent database files
+  uploads_data:         # uploaded documents / evidence
+  ollama_data:          # downloaded Ollama models
+
+# ──────────────────────────────────── Networks ───────────────────────────────
+networks:
+  db_net:
+    # Isolates the database — only backend (and Ollama) are attached here
+    driver: bridge
+  app_net:
+    # Frontend ↔ Backend communication
+    driver: bridge

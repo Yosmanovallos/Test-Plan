@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+# Cancel in-progress runs for the same branch when a new commit is pushed.
+# Protected on main so completed runs are never cancelled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Jobs run in parallel.  backend-lint and backend-test share the same venv
+# cache key so the second job almost always gets a cache hit.
+# ──────────────────────────────────────────────────────────────────────────────
+jobs:
+
+  # ── Backend: style + types ───────────────────────────────────────────────────
+  backend-lint:
+    name: Backend — Lint (ruff + mypy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Poetry
+        run: pip install --quiet poetry==1.7.1
+
+      - name: Cache virtualenv
+        id: cache-venv
+        uses: actions/cache@v4
+        with:
+          path: backend/.venv
+          key: venv-${{ runner.os }}-py3.11-${{ hashFiles('backend/pyproject.toml') }}
+          restore-keys: venv-${{ runner.os }}-py3.11-
+
+      - name: Install dependencies
+        if: steps.cache-venv.outputs.cache-hit != 'true'
+        run: poetry install --no-root
+        env:
+          POETRY_VIRTUALENVS_IN_PROJECT: "true"
+
+      - name: ruff — style & import checks
+        run: poetry run ruff check app/ tests/
+        env:
+          POETRY_VIRTUALENVS_IN_PROJECT: "true"
+
+      - name: mypy — static type-check
+        run: poetry run mypy app/
+        env:
+          POETRY_VIRTUALENVS_IN_PROJECT: "true"
+
+  # ── Backend: tests ────────────────────────────────────────────────────────────
+  backend-test:
+    name: Backend — Test (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Poetry
+        run: pip install --quiet poetry==1.7.1
+
+      - name: Cache virtualenv
+        id: cache-venv
+        uses: actions/cache@v4
+        with:
+          path: backend/.venv
+          # Same key as backend-lint — second job almost always hits the cache
+          key: venv-${{ runner.os }}-py3.11-${{ hashFiles('backend/pyproject.toml') }}
+          restore-keys: venv-${{ runner.os }}-py3.11-
+
+      - name: Install dependencies
+        if: steps.cache-venv.outputs.cache-hit != 'true'
+        run: poetry install --no-root
+        env:
+          POETRY_VIRTUALENVS_IN_PROJECT: "true"
+
+      - name: Run pytest
+        run: poetry run pytest tests/ -v --tb=short
+        env:
+          POETRY_VIRTUALENVS_IN_PROJECT: "true"
+          # Tests use SQLite in-memory (see tests/conftest.py) — no DB service needed.
+          # Only SECRET_KEY is required to bootstrap the FastAPI app.
+          SECRET_KEY: ci-only-secret-key-not-used-in-production
+
+  # ── Frontend: type-check + lint ───────────────────────────────────────────────
+  frontend:
+    name: Frontend — Type-check (tsc) & Lint (ESLint)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          # actions/setup-node handles npm cache automatically when this is set
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type-check
+        run: npx tsc --noEmit
+
+      - name: ESLint
+        run: npm run lint

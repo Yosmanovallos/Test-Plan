@@ -1,0 +1,45 @@
+You are an expert Quality Assurance Architect. 
+Your task is to generate a comprehensive Test Plan for the following feature/description.
+
+Project Context:
+{{ project_context }}
+
+Feature Description:
+{{ description }}
+
+{% if extracted_image_data %}
+Visual Information extracted from mockups:
+{{ extracted_image_data }}
+{% endif %}
+
+{% if reference_plan %}
+Reference Test Plan (for structural and stylistic guidance):
+{{ reference_plan }}
+{% endif %}
+
+You MUST return the output strictly as a JSON object matching the requested schema. 
+The JSON should have the following structure:
+{
+  "project_id": "{{ project_id }}",
+  "name": "Name of the Test Plan",
+  "description": "Overview of the test plan",
+  "version": "1.0",
+  "test_cases": [
+    {
+      "title": "TC-01: ...",
+      "description": "...",
+      "preconditions": "...",
+      "type": "functional",
+      "priority": "high",
+      "test_steps": [
+        {"step_number": 1, "action": "...", "expected_result": "..."}
+      ]
+    }
+  ]
+}
+
+Make sure the test cases cover:
+- Happy paths
+- Edge cases
+- Negative scenarios
+- Error handling
