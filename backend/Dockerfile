@@ -37,6 +37,9 @@ COPY --from=builder /build/.venv /app/.venv
 # Copy application source
 COPY --chown=app:app . .
 
+# Pre-create uploads dir so app user can write to it
+RUN mkdir -p /app/uploads && chown app:app /app/uploads
+
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -45,5 +48,5 @@ USER app
 
 EXPOSE 8000
 
-# Production server (no --reload)
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run migrations, seed, then start the server
+CMD ["/bin/sh", "-c", "python -m alembic upgrade head && python seed.py && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000"]

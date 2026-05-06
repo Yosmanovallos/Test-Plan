@@ -67,6 +67,8 @@ services:
         # NEXT_PUBLIC_* vars are baked into the JS bundle at build time.
         # Set this to the host-accessible backend URL (what the browser calls).
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+        # BACKEND_URL is used by next.config.mjs rewrites() at build time (standalone mode)
+        BACKEND_URL: http://backend:8000
     container_name: test_manager_frontend
     restart: unless-stopped
     environment:

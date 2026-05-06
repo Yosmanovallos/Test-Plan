@@ -19,7 +19,8 @@ async function request<T>(
   }
 
   // Don't set Content-Type for FormData (browser sets boundary automatically)
-  if (!(options.body instanceof FormData)) {
+  // Also don't override if the caller already specified one (e.g. form-urlencoded for login)
+  if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
 

@@ -3,18 +3,12 @@ const nextConfig = {
   // Required for the multi-stage Docker build (Stage 3 uses .next/standalone)
   output: "standalone",
 
-  async rewrites() {
-    // BACKEND_URL is a server-side env var used to proxy /api/* calls.
-    // In Docker it points to the backend service; locally it falls back to localhost.
-    const backendUrl =
-      process.env.BACKEND_URL ?? "http://localhost:8000";
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${backendUrl}/api/:path*`,
-      },
-    ];
-  },
+  // Prevent Next.js from stripping trailing slashes before middleware runs.
+  // FastAPI returns 307 redirects for paths missing trailing slashes, and those
+  // redirects carry absolute http://backend:8000/... URLs the browser can't resolve.
+  // With this flag, middleware receives the original URL (trailing slash intact)
+  // and proxies it correctly.
+  skipTrailingSlashRedirect: true,
 };
 
 export default nextConfig;
